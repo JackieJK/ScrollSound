@@ -101,8 +101,21 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             let hwnd = WindowFromPoint(pt);
             let over_taskbar = class_matches(hwnd, TASKBAR_CLASS.get());
             let paused = !RUNNING.load(Ordering::Relaxed);
-            let observed = observed_class(hwnd);
-            tracing::trace!(msg = format_args!("0x{raw_msg:04X}"), event = ?ev, over_taskbar, %observed, x = pt.x, y = pt.y, "hook event");
+            // The observed class is a debug aid only; building it allocates a
+            // String, so gate it on the callsite being enabled (no subscriber
+            // → no allocation on the hook path).
+            if tracing::enabled!(tracing::Level::TRACE) {
+                let observed = observed_class(hwnd);
+                tracing::trace!(
+                    msg = format_args!("0x{raw_msg:04X}"),
+                    event = ?ev,
+                    over_taskbar,
+                    %observed,
+                    x = pt.x,
+                    y = pt.y,
+                    "hook event"
+                );
+            }
             if let Some(action) = resolve_event(ev, over_taskbar, paused) {
                 let ctl = WinVolumeController::new();
                 match action {
